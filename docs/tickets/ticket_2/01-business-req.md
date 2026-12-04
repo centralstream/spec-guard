@@ -2,7 +2,7 @@
 ticket_id: ticket_2
 title: "retrospective-and-review-principle"
 track: A
-status: draft
+status: accepted
 ---
 
 # 業務要件・規模トリアージ（`ticket_2`）
@@ -58,4 +58,4 @@ status: draft
   - `ticket_1` 振り返り観点および新レビュー原則の整理先として、`Track A` チケット（`ticket_2`）により `docs/specs/` へ改善バックログを新設し、PR 経由で `stg` に残す方針を承認済み。
   - 改善バックログの記録に加え、`docs/specs/`（`dev-flow.md` / `workflow-automation.md`）へ「レビュアーへは変更内容と要件・仕様のみ渡し、観点ヒントを渡さない」原則を先行追記する範囲を承認済み（`.agents/plugins/spec-guard/` 更新は次チケット送り）。
 - **PR レビュー合意事項（書き戻し）**:
-  - （PR レビュー確定後に反映する）
+  - `adversarial-reviewer` Round 1/2 監査（PR #6）に基づき、①未定義用語の排除と `IMP-01`〜`IMP-07` マッピング明確化（`Phase 1 / Phase 2` 定義および `ADR-0002` 読替注記方針との整合）、②敵対的レビューにおける「許可される客観入力」と「禁止される誘導入力」の境界定義および過渡期運用ルール明記、③DoD における `user` 決裁・Markdown 書き戻し・全リポジトリリンク監査要件を反映済み。`spec` フェーズでは観点ヒント受領時の `Reviewer` 挙動も確定する。
