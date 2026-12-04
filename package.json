@@ -1,0 +1,23 @@
+{
+  "name": "spec-guard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test:unit": "node --test 'tests/unit/**/*.test.ts'",
+    "test:integration": "node --test 'tests/integration/**/*.test.ts'",
+    "guard": "node src/guard/cli.ts",
+    "workflow": "node src/workflow/cli.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.2"
+  }
+}
