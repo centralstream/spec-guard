@@ -1,9 +1,9 @@
 # ADR-0002: TypeScript 単一言語ワークフロー基盤・ツールチェーン・機械ガードの設計決定
 
-- **Status**: Proposed (`spec` PR レビュー中)
+- **Status**: Accepted
 - **Date**: 2026-12-04
 - **Ticket**: `ticket_1` (`workflow-skills-and-agents`)
-- **Reviewers**: `adversarial-reviewer` (Pending `spec` Approval), `user` (Architect Decision Maker)
+- **Reviewers**: `adversarial-reviewer` (`APPROVE`), `user` (Architect Decision Maker)
 
 ---
 
@@ -68,4 +68,4 @@
 ## 3. 結果と影響
 
 - [package.json](../../../package.json)、[tsconfig.json](../../../tsconfig.json)、[biome.json](../../../biome.json)、および凍結契約 `src/contracts/*.ts` により、以降の実装（`task_1`）および次チケット（`ticket_2`）が共通の型契約・ゲート基準のもとで進行可能となる。
-- `ticket_1` 完了後、`.github/workflows/ticket-guard.yml` は外部 TS モジュールを参照する Phase 2 準拠ゲートへ移行し、2 層機械ガードと Progressive Disclosure スキル群が有効化される。
+- `ticket_1` 完了後、`.github/workflows/ticket-guard.yml` は外部 TS モジュールを参照する Phase 2 準拠ゲートへ移行（うち外部隔離マニフェスト改ざん検知・公開 IF CI 自動ロック・3 極信頼境界は `ticket_2` で段階完成）し、2 層機械ガードと Progressive Disclosure スキル群が有効化される。
