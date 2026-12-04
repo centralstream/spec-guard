@@ -7,6 +7,9 @@
 
 ---
 
+> [!NOTE]
+> **読替注記（`ticket_2` 採番との整合）**: 本 ADR は `ticket_1` 時点の設計決定を記録した履歴ドキュメントであり、決定当時の本文は改変していない。その後、`ticket_2` が振り返り・原則整備用 `Track A` チケット（`retrospective-and-review-principle`）へ採番されたことに伴い、本文中の前方参照 `ticket_2` / `ticket_3`（旧 13 行目 §1 の可視化 UI、46 行目 §2 決定 3・70〜71 行目 §3 の 3 極信頼境界・多 VCS `VcsPort`・`Phase 2` CI 自動ロック等）は、それぞれ [improvement-backlog.md](../improvement-backlog.md) の **`IMP-02`**（および後続基盤拡張）と **`IMP-07`** に対応する。
+
 ## 1. コンテキストと目標
 
 `ticket_0`（[ADR-0001](0001-development-flow-and-branching.md)）により開発フローと Phase 1 Python 製 `ticket-guard` を確立した。しかし、ブランチ・PR・ラベル操作やトラック違反防止が LLM の推論・記憶に依存しており、さらに CI ガードとローカル事前検証が分断されている課題があった。
