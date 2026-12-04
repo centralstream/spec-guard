@@ -1,6 +1,6 @@
 {
   "name": "spec-guard",
   "displayName": "spec-guard Governance",
-  "version": "0.1.0",
-  "description": "On-Loop AI development governance subagents and workflow skills for the spec-guard repository."
+  "version": "0.2.0",
+  "description": "On-Loop AI development governance plugin with Lead/dev/adversarial-reviewer subagents, deterministic workflow skills (spec-guard-req/spec/task/finalize), and PreToolUse mechanical guards."
 }

@@ -1,0 +1,16 @@
+{
+  "spec-guard-pre-tool-use": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|invoke_subagent|define_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ../../../src/hooks/pre-tool-use.ts",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
