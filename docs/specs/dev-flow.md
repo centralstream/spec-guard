@@ -150,6 +150,7 @@ PL が `01-business-req.md` に客観的根拠を明記し、`Reviewer`（およ
 
 ## 9. 例外系・エスカレーション・サーキットブレーカー
 
+- **敵対的レビュー依頼原則（入力最小化・観点ヒント非提示）**: 確証バイアスや盲点を防ぐため、`PL`／作成者が `Reviewer` へレビューを依頼する際に注目観点・重点チェックヒント・要約バイアス（「安全・問題なし」等の自己評価を含む）等の**禁止される誘導入力**を渡してはならない。渡してよい**許可される客観入力**は、変更差分・対象成果物、レビュー対象チケットの `docs/tickets/ticket_<id>/` 配下の文書（`01-business-req.md`, `02-design-and-plan.md`, `tasks/task_<n>.md`, `99-acceptance.md`）および正本仕様（`docs/specs/**`, `AGENTS.md`）、機械的識別メタ情報（ゲート種別、トラック、PR 番号・比較範囲、コマンド実行事実ログ）、ならびに Round 2 以降／延長時の前回 `Reviewer` 指摘および `user` 裁定事実に限定する（ヒント受領時の `Reviewer` の無視・`Minor` 報告義務および `.agents/plugins/spec-guard/` 反映までの過渡期手動遵守ルールを含む詳細は [workflow-automation.md](workflow-automation.md) §6.3 を参照）。
 - **AI レビュー膠着防止**: 各レビューゲート（`req` / `spec` / `Gate 1` / `Gate 2` / `finalize`）の往復上限は **最大 3 ラウンド** とし、未合意時は `needs-human-decision` ラベルを付与して自動停止し、争点と技術的根拠を要約して `user` へエスカレーションする。
 - **契約不備・結合失敗**: `dev` が公開 IF 不備を発見した場合は `blocked:spec-issue` を付与して停止し、`Lead` が `spec-rev<N>` 経由で修正する。
 - **サーキットブレーカー**: 1 チケットあたりの最大リトライ数（トラック別 `A:2 / S:3 / M:5 / L:8`）、最大レビュー往復数（`3` 回・人間裁定延長時最大 `6` 回）、トークン上限（`2,000,000` tokens）およびコスト上限（`$15.00 USD`）を設け、超過時は `needs-human-decision` を付与して自動停止・通知する（詳細仕様と根拠は [workflow-automation.md](workflow-automation.md) §8 および [ADR-0002](adr/0002-typescript-workflow-skills-and-guards.md) を参照）。
@@ -161,10 +162,10 @@ PL が `01-business-req.md` に客観的根拠を明記し、`Reviewer`（およ
 | ロール | 主責務 | 禁止事項 | 想定モデル特性 | Track A での役割 |
 | :--- | :--- | :--- | :--- | :--- |
 | **`user`** | 起票、要件/設計決裁、`stg` 受入、`main` 昇格、膠着裁定 | - | Human-on-the-Loop | 要件合意・`spec` 設計決裁・`stg` 承認 |
-| **`PL`** | 要件整理、トリアージ、進行管理、最終検収、`stg` PR 提出 | 実装コード作成・レビュー自己承認 | 高推論モデル | `req` 主担当、`spec` 協調、`finalize` 検収、`stg` PR 提出 |
+| **`PL`** | 要件整理、トリアージ、進行管理、最終検収、`stg` PR 提出 | 実装コード作成・レビュー自己承認・`Reviewer` への観点ヒント／誘導入力提示 | 高推論モデル | `req` 主担当、`spec` 協調、`finalize` 検収、`stg` PR 提出 |
 | **`Lead`** | 機能要件、基本設計、公開 IF 契約、結合テスト設計、`docs/specs/` 整合 | Track S での起動（ガード禁止） | 高推論・設計特化モデル | `spec` 主担当、`finalize` の `docs/specs/` 最終確認 |
 | **`dev`** | 単体テスト作成、内部実装、rebase 同期 | 公開 IF 無断変更、Track A での起動、Gate 1 領域改変 | コーディング特化モデル | **起動禁止**（CI でもコード変更拒否） |
-| **`Reviewer`** | 敵対的反証レビュー（根拠・整合性・説明可能性・品質監査） | リポジトリファイルの作成・編集・削除 | `dev` と別コンテキスト（推奨：異種/上位モデル） | `req` / `spec` / `finalize` の全ゲート監査 |
+| **`Reviewer`** | 客観入力のみに基づく独立した敵対的反証レビュー（根拠・整合性・説明可能性・品質監査、禁止ヒント受領時は無視の上 `Minor` 報告） | リポジトリファイルの作成・編集・削除、作成者由来の観点ヒントへの追従 | `dev` と別コンテキスト（推奨：異種/上位モデル） | `req` / `spec` / `finalize` の全ゲート監査 |
 | **`Skill` / `CI`** | ブランチ/PR 操作、ラベル/パス検証、マニフェスト分離保存、マージ制御 | 曖昧な裁量判断（決定論的処理のみ） | 非 LLM（スクリプト / GitHub Actions） | 命名・`track:A` 許可パス・Docs Lint 強制 |
 
 > **Antigravity 環境下のモデル割当マッピング注記**: 実運用上のサブエージェント／セッション別モデルティア割当（`PL / Lead / adversarial-reviewer: pro`、`dev`: 通常 `flash`・本書 §4 高リスク基準該当時は決定論的に `pro`〔動的昇格なし〕、および実機 `modelName` 観測に基づく `"inherit"` フォールバック条件）の詳細は [workflow-automation.md](workflow-automation.md) §6 を正本とする。

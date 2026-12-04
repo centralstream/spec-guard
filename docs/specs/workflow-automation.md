@@ -6,9 +6,10 @@
 
 - **本仕様の実装基盤（`ticket_1` 範囲）**:
   - 凍結公開インターフェース契約（[src/contracts/](../../src/contracts/types.ts)）、外部 TypeScript 化 `ticket-guard`（[.github/workflows/ticket-guard.yml](../../.github/workflows/ticket-guard.yml)）、ワークフロー CLI（[src/workflow/cli.ts](../../src/workflow/cli.ts)）、`GhVcsAdapter`（[src/adapters/gh-vcs-adapter.ts](../../src/adapters/gh-vcs-adapter.ts)）、2 層機械ガード（[hooks.json](../../.agents/plugins/spec-guard/hooks.json) ＋ [src/hooks/pre-tool-use.ts](../../src/hooks/pre-tool-use.ts)）、サブエージェント定義（[lead.md](../../.agents/plugins/spec-guard/agents/lead.md) / [dev.md](../../.agents/plugins/spec-guard/agents/dev.md) / [adversarial-reviewer.md](../../.agents/plugins/spec-guard/agents/adversarial-reviewer.md)）、Progressive Disclosure 化（[AGENTS.md](../../AGENTS.md) スリム化＋`.agents/plugins/spec-guard/skills/*/SKILL.md`）。
-- **後続スコープ（`ticket_2` / `ticket_3` へ引き継ぐ範囲）**:
-  - `ticket_2`: 信頼境界 3 極モデル（`spec-guard-worker` / 隔離 Read-only `spec-guard-gate` GitHub App）、Check Run API 強制ゲート、多 VCS 対応 `VcsPort`（GitLab / Bitbucket / Forgejo）、外部隔離マニフェストによる Gate 1 テスト改ざん照合・公開 IF CI 自動ロック・`spec-rev<N>` 時の `gate1:approved` 自動失効。
-  - `ticket_3`: On-Loop 可視化チケット管理ページ。
+- **後続スコープ（`Phase 2` 残課題および改善バックログへ引き継ぐ範囲）**:
+  - `Phase 2` ガバナンス・CI 自動ロック拡張（[improvement-backlog.md](improvement-backlog.md) `IMP-02`）：信頼境界 3 極モデル（`spec-guard-worker` / 隔離 Read-only `spec-guard-gate` GitHub App）、Check Run API 強制ゲート、Rulesets `Required approvals: 1` および `stg -> main` PR 起票主体統一、多 VCS 対応 `VcsPort`（GitLab / Bitbucket / Forgejo）、外部隔離マニフェストによる Gate 1 テスト改ざん照合・公開 IF CI 自動ロック・`spec-rev<N>` 時の `gate1:approved` 自動失効。
+  - On-Loop 可視化チケット管理ページ（[improvement-backlog.md](improvement-backlog.md) `IMP-07`）：Git 蓄積情報と動的進行状態の統合 UI。
+  - 上記を含む全運用改善課題（`IMP-01`〜`IMP-07`）および進捗ステータスは [improvement-backlog.md](improvement-backlog.md) で一元管理する。
 
 ---
 
@@ -75,7 +76,7 @@ stateDiagram-v2
 | **`finalize` / `int-* → stg`** | `docs/**`・`README.md` のみ許可・`99-acceptance.md` 整合（`stg` は `verdict: accepted` 必須） | `typecheck`＋`lint`＋`tests/unit/` 全通＋**既存 `tests/integration/` 回帰全通**＋`@spec-guard-stub:ticket_<id>` 0 件＋`99-acceptance.md` 整合 | `typecheck`＋`lint`＋`tests/unit/` 全通＋`tests/integration/` 全通＋`@spec-guard-stub:ticket_<id>` 0 件＋`99-acceptance.md` 整合 |
 | **`stg → main`（Release PR）** | `head=stg` 方向検証＋`typecheck`＋`lint`＋`tests/unit/` 全通＋`tests/integration/` 全通＋**`@spec-guard-stub:ticket_[0-9]+` 全般 0 件** | 同左 | 同左 |
 
-- **公開 IF ロック（`enforcePublicInterfaceLock`）の段階適用境界（`ticket_1` vs `ticket_2`）**: `PHASE_GATE_MATRIX` の `Track M / L` `task-ready` における `enforcePublicInterfaceLock: true` は Phase 2 ポリシー宣言フラグとして保持する。`ticket_1` 時点では `DefaultTicketGuardValidator` 上で no-op として扱い、公開 IF 無断変更の監査は一時 `Lead` ＋ `adversarial-reviewer` の差分レビューで暫定担保し、機械的 CI ブロックは `ticket_2` で有効化する。
+- **公開 IF ロック（`enforcePublicInterfaceLock`）の段階適用境界（現行 `Phase 2` 暫定運用 vs `IMP-02` 機械強制）**: `PHASE_GATE_MATRIX` の `Track M / L` `task-ready` における `enforcePublicInterfaceLock: true` は `Phase 2` ポリシー宣言フラグとして保持する。`ticket_1` 導入時点および後続基盤完成前は `DefaultTicketGuardValidator` 上で no-op として扱い、公開 IF 無断変更の監査は一時 `Lead` ＋ `adversarial-reviewer` の差分レビューで暫定担保し、機械的 CI ブロックは [improvement-backlog.md](improvement-backlog.md) `IMP-02`（後続 `Track M / L` チケット）で有効化する（`src/contracts/guard.ts` 等の JSDoc 表記整合も同チケットで実施）。
 - **`integrationTestMode: "pass"` の不変条件**: `forbidSkipped: true`（`skipped === 0`）、`total >= 1`、`failed === 0`、および `hasLoadError !== true` を必須とする（`Track S` の `finalize` 回帰実行でも同様）。
 - **Gate 1 テスト収集とロードエラーの判別**: Node.js テストランナー（`node --test --test-reporter=tap`）は、ファイルに一致しない場合でも終了コード `0`・`# tests 0` を返し、モジュール読込エラー（`ERR_MODULE_NOT_FOUND` 等）ではファイル単位の `testCodeFailure`（`error: 'test failed'`）を出力する。`TestRunnerInspector` は `# tests >= 1`・`# skipped == 0`・`hasLoadError === false` を検証し、空スイートや壊れた import による偽 Gate 1 通過を防止する。
 - **スタブ走査の誤検知防止**: `StubScanner` は既定で `docs/`、`tests/`、`node_modules/`、`.git/` を除外し、実装コード・設定ファイル中の未実装スタブのみを検出する（仕様書やテスト内の参照文字列で誤検知しない）。
@@ -145,7 +146,7 @@ Antigravity のルール予算（単一ルールファイル上限 24,000 bytes�
 
 ---
 
-## 6. Gemini モデル運用ポリシーとレビュー上限ルール
+## 6. Gemini モデル運用ポリシー・レビュー上限・入力最小化原則
 
 ### 6.1 ロール別モデル配分（決定論的・動的昇格なし）
 | ロール | モデルティア | 決定根拠・切替ルール |
@@ -161,6 +162,22 @@ Antigravity のルール予算（単一ルールファイル上限 24,000 bytes�
 - 各レビューゲート（`req` / `spec` / `gate1` / `gate2` / `finalize`）の往復上限は既定 **`3` ラウンド**とする（`DEFAULT_CIRCUIT_BREAKER_CONFIG.maxReviewRoundsPerGate = 3`）。
 - 3 ラウンド終了時点で `APPROVE` / `PROCEED`（かつ `Blocker: 0`, `Major: 0`）に至らない場合、`WorkflowEngine.recordReviewRound` はステータスを `needs-human-decision` へ遷移させて自動停止する。
 - 人間決裁者（`user`）が争点を裁定した上で継続を許可した場合に限り、1 ゲートにつき **1 回のみ最大 `+3` ラウンド（合計上限 `6` ラウンド）** の延長を許可する（`humanExtensionCount` で二重延長を禁止）。
+
+### 6.3 敵対的レビュー入力最小化原則（観点ヒント非提示）
+確証バイアスや検証盲点の発生を防ぐため、`PL`／作成者から `adversarial-reviewer` へレビューを依頼する際は、以下の客観入力と誘導入力の境界を厳守する。
+
+- **許可される客観入力**:
+  - 変更差分（diff／変更ファイル一覧）・レビュー対象成果物
+  - レビュー対象チケットの `docs/tickets/ticket_<id>/` 配下（`01-business-req.md`, `02-design-and-plan.md`, `tasks/task_<n>.md`, `99-acceptance.md`）および正本仕様（`docs/specs/**`, `AGENTS.md`）※`AGENTS.md` §2 のアーカイブ隔離規則により、他チケットの `docs/tickets/` は参照対象外
+  - 機械的識別メタ情報（ゲート種別〔`req` / `spec` / `Gate 1` / `Gate 2` / `finalize`〕、トラック、PR 番号・比較範囲 `base...head`、コマンド実行事実ログ）
+  - Round 2 以降／延長時の前回 `Reviewer` 指摘および `user` 裁定事実
+- **禁止される誘導入力**:
+  - `PL`／作成者が任意に選別した注目観点・重点チェックヒント・要約バイアス（「安全・問題なし」等の自己評価、特定箇所のみに注意を向けさせる事前誘導文言を含む）。
+  - ※`npm run workflow -- pr --summary`（`OpenPrInput.summaryLines`）は GitHub PR 本文の概要欄を生成するためのオプションであり、`Reviewer` への依頼プロンプト上で観点ヒントとして強調指示してはならない。
+- **禁止入力受領時の `Reviewer` 挙動（過渡期・通常期共通）**:
+  - `Reviewer` は作成者／`PL` 由来の観点ヒントや自己評価を受領した場合でもそれを無視し、変更差分・要件・正本仕様のみに基づき独立した事実ベースの敵対的レビューを実施した上で、禁止ヒント混入自体は `Minor` のプロセス指摘として報告する（入力プロトコル違反を理由とする `REQUEST CHANGES` は、必須の客観入力〔差分・要件・ゲート種別等〕が欠落して独立検証が不能な場合に限る。成果物本体の技術的欠陥・仕様違反に対する `Blocker` / `Major` による `REQUEST CHANGES` 判定は通常通り行う）。
+- **過渡期運用**:
+  - `.agents/plugins/spec-guard/`（Skills・`adversarial-reviewer.md`）および `AGENTS.md` への強制反映は [improvement-backlog.md](improvement-backlog.md) `IMP-01`（次期 `Track M` チケット）で実施し、それまでは `PL` が本節を手動遵守する。
 
 ---
 
