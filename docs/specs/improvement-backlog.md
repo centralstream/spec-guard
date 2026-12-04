@@ -37,8 +37,8 @@
   - [dev-flow.md](dev-flow.md) §9・§10 および [workflow-automation.md](workflow-automation.md) §6.3 にて、「敵対的レビュアーへは変更内容と要件・仕様・機械メタ情報等の客観入力のみを渡し、PL／作成者からの注目観点ヒントや自己評価を渡さない」原則と過渡期手動遵守ルールを先行明文化済みである。
   - 一方、実行プロンプトやエージェント定義（[AGENTS.md](../../AGENTS.md)、[adversarial-reviewer.md](../../.agents/plugins/spec-guard/agents/adversarial-reviewer.md)、各 `SKILL.md`）には未反映であり、過渡期は `PL` の手動遵守と `Reviewer` の自律対応に依存している。また、`npm run workflow -- pr --summary` が `OpenPrInput.summaryLines` 経由で GitHub PR 本文の概要欄を生成する用途であるにもかかわらず、誤ってレビュー依頼ヒントへ転用されるリスクを構造的に抑止する必要がある。
 - **完了条件／次アクション**:
-  1. [AGENTS.md](../../AGENTS.md)、[adversarial-reviewer.md](../../.agents/plugins/spec-guard/agents/adversarial-reviewer.md)、および 4 つのワークフロー `SKILL.md` に、[workflow-automation.md](workflow-automation.md) §6.3 準拠の「許可される客観入力」「禁止される誘導入力」「禁止ヒント受領時の挙動（無視＋独立監査＋`Minor` 報告、客観入力欠落時のみ `REQUEST CHANGES`）」を組み込む。
-  2. レビュー依頼フォーマット（テンプレートまたは検証補助機能）において、`--summary`（PR 本文向け）と `Reviewer` 向け最小客観入力の責務分離を明確化し、誘導文言の混入を防止する単体／結合テストまたは運用手順を整備する。
+  1. [AGENTS.md](../../AGENTS.md)、[adversarial-reviewer.md](../../.agents/plugins/spec-guard/agents/adversarial-reviewer.md)、および 4 つのワークフロー `SKILL.md` に、[workflow-automation.md](workflow-automation.md) §6.3 準拠の「許可される客観入力」「禁止される誘導入力」「禁止ヒント受領時の挙動（無視＋独立監査＋`Minor` 報告；必須の客観入力欠落による検証不能時のみ入力プロトコル起因で `REQUEST CHANGES` とし、成果物本体の技術的欠陥・仕様違反に対する `Blocker` / `Major` 差し戻しは通常通り行う）」を組み込む。
+  2. レビュー依頼フォーマット（テンプレートまたは検証補助機能）において、`--summary`（PR 本文向け）と `Reviewer` 向け最小客観入力の責務分離を明確化するとともに、`npm run workflow -- pr --summary` および GitHub PR 本文の `## 概要・変更内容` 自体についても「客観的な変更要約のみを記載し、作成者の自己評価や注目観点ヒントを含めない運用・検証方針」を確定し、誘導文言の混入を防止する単体／結合テストまたは運用手順を整備する。
 
 ---
 
@@ -55,9 +55,9 @@
 - **現状／背景**:
   - 現行の [GhVcsAdapter](../../src/adapters/gh-vcs-adapter.ts) は単一アカウント（1 極）の `gh` CLI 権限に依存しており、GitHub Rulesets 上も `Required approvals: 0`（暫定運用）である。また、[dev-flow.md](dev-flow.md) §6.3・[bootstrap-setup.md](bootstrap-setup.md) §5・§7 で設計された 3 極信頼境界（作業側 `worker`・隔離監査側 `gate`・決裁者 `user`）と `stg -> main` PR 起票主体統一が未導入のため、自己マージ抑止・Native Approval `1 以上` の機械的強制が未完成である。
   - [src/contracts/guard.ts](../../src/contracts/guard.ts) の `PHASE_GATE_MATRIX` には `Track M / L` `task-ready` 向けに `enforcePublicInterfaceLock: true` が定義されているが、[DefaultTicketGuardValidator](../../src/guard/validator.ts) 上では意図的に no-op となっており、公開 IF 無断変更監査および Gate 1 テスト改ざん検知照合は一時的に `Lead` ＋ `adversarial-reviewer` の差分レビューに依存している。さらに、`spec-rev<N>` マージ時の進行中タスク `gate1:approved` 自動失効も CI／自動化層での強制が未実装である。
-  - 加えて、[src/contracts/guard.ts](../../src/contracts/guard.ts)・[src/contracts/vcs-adapter.ts](../../src/contracts/vcs-adapter.ts)・[src/guard/validator.ts](../../src/guard/validator.ts) 内の JSDoc／コードコメントに残る旧 `ticket_2` 前方参照表記も実装と同時に整合する必要がある。
+  - 加えて、[src/contracts/guard.ts](../../src/contracts/guard.ts)（102 行目）および [src/contracts/vcs-adapter.ts](../../src/contracts/vcs-adapter.ts)（2 行目）内の JSDoc に残る旧 `ticket_2` 前方参照表記と、[src/guard/validator.ts](../../src/guard/validator.ts)（1083 行目）に残る `ticket_1` 暫定 no-op コメントも、実装と同時に整合・更新する必要がある。
 - **完了条件／次アクション**:
-  1. **3 極信頼境界と Read-only Check Run ゲート**: `spec-guard-worker` App（PR 起票・作業 push・コメント）と、ローカルに秘密鍵を配置しない隔離 Read-only `spec-guard-gate` App（`Contents: Read`＋`Checks: Read & write`）を導入し、AI レビューおよび Gate 1/2 改ざん検知結果を Check Run API（Required Status Check）で強制する。
+  1. **3 極信頼境界と Read-only Check Run ゲート**: `spec-guard-worker` App（PR 起票・作業 push・コメント）と、ローカルに秘密鍵を配置しない隔離 Read-only `spec-guard-gate` App（`Contents: Read`＋`Checks: Read & write`）を導入し、AI レビューおよび Gate 1/2 改ざん検知結果を Check Run API（Required Status Check）で強制する。あわせて、`spec-guard-gate` App における `Pull requests` 権限要否を確定し、[bootstrap-setup.md](bootstrap-setup.md) §5（現行記載 `Pull requests: Read & write`）との整合を取る。
   2. **Rulesets 引き上げと `stg -> main` PR 起票主体統一**: `worker` App（または非 `user` 主体）による `stg` / `stg -> main` PR 起票フローへ統一し、`protect-stg` / `protect-main` Rulesets の `Required approvals` を **`1 以上`** へ引き上げて `user` の Native PR Approval を自己承認制約と衝突させず機械強制する。
   3. **多 VCS 対応 `VcsPort`**: [VcsAdapter](../../src/contracts/vcs-adapter.ts) を多 VCS（GitHub App / GitLab / Bitbucket / Forgejo）対応の `VcsPort` 契約へ発展させ、テスト用モックを含め `WorkflowEngine` から VCS 固有仕様を完全に隔離する。
   4. **`Phase 2` CI 自動ロック群の有効化**:
@@ -112,16 +112,18 @@
 - **推奨トラック**: `Track M`
 - **ステータス**: `Open`
 - **対象領域**:
-  - [src/workflow/engine.ts](../../src/workflow/engine.ts)（`initTicket`, `openPr`, `syncBranch` 等）
-  - [src/workflow/cli.ts](../../src/workflow/cli.ts)
+  - [src/workflow/engine.ts](../../src/workflow/engine.ts)（`initTicket`, `openPr`, `syncBranch` 等）、[src/adapters/gh-vcs-adapter.ts](../../src/adapters/gh-vcs-adapter.ts)
+  - [src/workflow/cli.ts](../../src/workflow/cli.ts)、[src/guard/validator.ts](../../src/guard/validator.ts)（`CiGuardInput`）、[.github/workflows/ticket-guard.yml](../../.github/workflows/ticket-guard.yml)
   - [.agents/plugins/spec-guard/skills/](../../.agents/plugins/spec-guard/skills/spec-guard-req/SKILL.md)
   - [bootstrap-setup.md](bootstrap-setup.md)
 - **現状／背景**:
   - 標準サンドボックス環境ではローカルファイル読み書き・オフラインテスト実行と、`.git/` 更新・リモートネットワーク（`git push` / `git fetch` / `gh` CLI）との間で権限・承認境界が分かれるため、CLI や Skill 実行時に 2 段階フォールバックによる運用摩擦が生じやすい。
   - 現行の `DefaultWorkflowEngine.initTicket`（[src/workflow/engine.ts](../../src/workflow/engine.ts)）はローカル上で `git checkout -b tickets/<id>/int-<title> <baseBranch>` を作成するのみであり、リモート統合ブランチ（`origin/tickets/<id>/int-<title>`）の初期作成・追跡設定や、自己改変・初回導入時のベースライン／CI 互換整備（`ticket_1` における初回ブートストラップ摩擦）が手動手順に残っている。
+  - また、[src/adapters/gh-vcs-adapter.ts](../../src/adapters/gh-vcs-adapter.ts) の `createPullRequest` は既に `gh pr create` へ `--label` を渡して PR を作成しているが、GitHub の PR 作成 API 仕様上、`pull_request: opened`（ラベル未付与状態）が発火した直後に `pull_request: labeled` が順次発火する非原子性により、初回 `opened` の `ticket-guard` CI が一時的に `FAILURE` となる事象が観測されている。
 - **完了条件／次アクション**:
   1. オフラインで完結する検証・生成系コマンドと、`.git/`・ネットワーク書込を伴う VCS 連携コマンドの境界を CLI / Skill 手順上で明確に分離し、不要な権限再試行・手戻りを解消する。
   2. `initTicket` におけるリモート統合ブランチの安全な初期化・追跡設定オプション（既存チェック、ルール違反なしの初期 push 整合）およびリポジトリ初回導入時ブートストラップ支援の自動化手順を確立する。
+  3. **（任意評価項目）** GitHub PR 作成直後の `opened` → `labeled` 非原子性に伴う初回 `ticket-guard` 一時 `FAILURE` の緩和策（[.github/workflows/ticket-guard.yml](../../.github/workflows/ticket-guard.yml) での `concurrency` 制御等、または `CiGuardInput` 側での緩和策）の採否を検討・評価する。
 
 ---
 

@@ -25,14 +25,14 @@ revision: 1
 - [dev-flow.md](../../specs/dev-flow.md)（§9・§10）に原則とロール責務の境界を追記し、詳細な仕様と過渡期運用ルールを [workflow-automation.md](../../specs/workflow-automation.md) §6.3 として新設する。
 - **許可される客観入力**:
   - 変更差分・対象成果物
-  - 要件・設計・タスク・検収ドキュメント（`01-business-req.md`, `02-design-and-plan.md`, `tasks/task_<n>.md`, `99-acceptance.md`）および正本仕様（`docs/specs/**`, `AGENTS.md`）
+  - レビュー対象チケットの `docs/tickets/ticket_<id>/` 配下の文書（`01-business-req.md`, `02-design-and-plan.md`, `tasks/task_<n>.md`, `99-acceptance.md`）および正本仕様（`docs/specs/**`, `AGENTS.md`）
   - 機械的識別メタ情報（ゲート種別〔`req` / `spec` / `Gate 1` / `Gate 2` / `finalize`〕、トラック、PR 番号・比較範囲 `base...head`、コマンド実行事実ログ）
   - Round 2 以降／延長時の前回 `Reviewer` 指摘および `user` 裁定事実
 - **禁止される誘導入力**:
   - `PL`／作成者が選別した注目観点・重点チェックヒント・要約バイアス（「安全・問題なし」等の自己評価を含む）。
   - `npm run workflow -- pr --summary` は PR 本文の概要欄生成用途であり、`Reviewer` へプロンプト観点ヒントとして強調指示してはならない。
 - **禁止入力受領時の `Reviewer` 挙動（過渡期・通常期共通）**:
-  - `Reviewer` は作成者／`PL` 由来の観点ヒントを受領した場合でもそれを無視し、差分・要件・正本仕様のみに基づき独立した事実ベースの敵対的レビューを実施した上で、禁止ヒント混入自体を `Minor` のプロセス指摘として報告する（必須の客観入力〔差分・要件・ゲート種別等〕が欠落している場合に限り `REQUEST CHANGES` とする）。
+  - `Reviewer` は作成者／`PL` 由来の観点ヒントを受領した場合でもそれを無視し、差分・要件・正本仕様のみに基づき独立した事実ベースの敵対的レビューを実施した上で、禁止ヒント混入自体は `Minor` のプロセス指摘として報告する（入力プロトコル違反を理由とする `REQUEST CHANGES` は、必須の客観入力〔差分・要件・ゲート種別等〕が欠落して独立検証が不能な場合に限る。成果物本体の技術的欠陥・仕様違反に対する `Blocker` / `Major` による `REQUEST CHANGES` 判定は通常通り行う）。
 - **過渡期運用ルール**:
   - `.agents/plugins/spec-guard/`（Skills・`adversarial-reviewer.md`）および `AGENTS.md` への強制反映は [improvement-backlog.md](../../specs/improvement-backlog.md) `IMP-01`（次期 `Track M` チケット）で実施し、それまでは `PL` が `workflow-automation.md` §6.3 を手動遵守する。
 
@@ -87,7 +87,7 @@ revision: 1
    - **採用案**: 決定当時本文を一切改変せず、冒頭メタデータ直下に `> [!NOTE]` 読替注記を 1 ブロックのみ挿入する。
    - **却下案**: 本文中の `ticket_2` / `ticket_3` 表記を直接書き換える案（ADR の歴史的記録不変性を損なうため却下）。
 4. **禁止入力受領時の `Reviewer` 判定（即時 `REQUEST CHANGES` 案 vs 独立審査＋`Minor` 報告案）**:
-   - **採用案**: 禁止された観点ヒントや自己評価を受領しても無視し、客観入力のみで独立レビューを実施した上でヒント混入を `Minor` のプロセス指摘として報告する（必須の客観入力欠落時のみ `REQUEST CHANGES`）。
+   - **採用案**: 禁止された観点ヒントや自己評価を受領しても無視し、客観入力のみで独立レビューを実施した上でヒント混入を `Minor` のプロセス指摘として報告する（入力プロトコル違反を理由とする `REQUEST CHANGES` は必須の客観入力欠落による検証不能時のみとし、成果物本体の技術的欠陥・仕様違反に対する `Blocker` / `Major` による `REQUEST CHANGES` 判定は通常通り行う）。
    - **却下案**: ヒント混入のみで全審査を差し戻す案（軽微な文面揺れで不要な往復を浪費し本質的欠陥の検出が遅れるため却下）。
 
 ---
