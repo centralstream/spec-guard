@@ -1,0 +1,237 @@
+name: ticket-guard
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ticket-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate branch naming, track label, allowed paths, and acceptance/req contracts
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          head_ref = os.environ.get("HEAD_REF", "").strip()
+          base_ref = os.environ.get("BASE_REF", "").strip()
+          event_path = os.environ.get("EVENT_PATH", "").strip()
+
+          RESERVED_TITLES = {"req", "spec", "finalize"}
+          INT_PATTERN = re.compile(r"^tickets/([0-9]+)/int-([a-z0-9][a-z0-9-]*)$")
+          WORK_PATTERN = re.compile(
+              r"^tickets/([0-9]+)/(req|spec|spec-rev[1-9][0-9]*|task_[a-z0-9][a-z0-9-]*|finalize)$"
+          )
+          TRACK_LABELS = {"track:A", "track:S", "track:M", "track:L"}
+          FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---(?:\n|$)", re.DOTALL)
+
+          def fail(msg: str) -> None:
+              print(f"::error::{msg}", file=sys.stderr)
+              sys.exit(1)
+
+          def validate_title_slug(title_slug: str) -> None:
+              if title_slug in RESERVED_TITLES or title_slug.startswith("spec-rev"):
+                  fail(f"Ticket title slug '{title_slug}' uses a reserved keyword.")
+
+          def parse_frontmatter(text: str) -> dict[str, str]:
+              normalized = text.replace("\r\n", "\n")
+              m = FRONTMATTER_RE.match(normalized)
+              if not m:
+                  return {}
+              result: dict[str, str] = {}
+              for raw_line in m.group(1).splitlines():
+                  line = raw_line.strip()
+                  if not line or line.startswith("#") or ":" not in line:
+                      continue
+                  k, v = line.split(":", 1)
+                  v = v.split("#", 1)[0].strip().strip("\"'")
+                  result[k.strip()] = v
+              return result
+
+          if not head_ref or not base_ref:
+              fail("HEAD_REF and BASE_REF must be set.")
+
+          is_release_pr = False
+          ticket_id = None
+          work_kind = None
+
+          # 1. Branch naming & PR direction validation
+          if base_ref == "main":
+              if head_ref != "stg":
+                  fail(f"PRs targeting 'main' must come from 'stg' (got '{head_ref}').")
+              is_release_pr = True
+          elif base_ref == "stg":
+              m = INT_PATTERN.match(head_ref)
+              if not m:
+                  fail(
+                      f"PRs targeting 'stg' must come from 'tickets/<id>/int-<title>' (got '{head_ref}')."
+                  )
+              ticket_id, title_slug = m.group(1), m.group(2)
+              validate_title_slug(title_slug)
+          else:
+              bm = INT_PATTERN.match(base_ref)
+              if not bm:
+                  fail(
+                      f"Unsupported base branch '{base_ref}'. Allowed bases: 'main', 'stg', 'tickets/<id>/int-<title>'."
+                  )
+              base_ticket_id, base_title_slug = bm.group(1), bm.group(2)
+              validate_title_slug(base_title_slug)
+              wm = WORK_PATTERN.match(head_ref)
+              if not wm:
+                  fail(
+                      f"PRs targeting '{base_ref}' must come from 'tickets/{base_ticket_id}/(req|spec|spec-revN|task_<n>|finalize)' (got '{head_ref}')."
+                  )
+              head_ticket_id, work_kind = wm.group(1), wm.group(2)
+              if head_ticket_id != base_ticket_id:
+                  fail(
+                      f"Cross-ticket PR is forbidden: head is ticket '{head_ticket_id}', base is ticket '{base_ticket_id}'."
+                  )
+              ticket_id = base_ticket_id
+
+          # 2. Track label & Track x work_kind validation (Fail-Closed for non-release PRs)
+          pr_track = None
+          if not is_release_pr:
+              if not event_path or not Path(event_path).is_file():
+                  fail("GITHUB_EVENT_PATH is missing; cannot verify PR labels.")
+              with open(event_path, "r", encoding="utf-8") as f:
+                  event_data = json.load(f)
+              labels = {
+                  lbl.get("name", "")
+                  for lbl in event_data.get("pull_request", {}).get("labels", [])
+              }
+              matched_tracks = sorted(labels & TRACK_LABELS)
+              if len(matched_tracks) != 1:
+                  fail(
+                      f"PR must have exactly one track label from {sorted(TRACK_LABELS)}; found {matched_tracks}."
+                  )
+              pr_track = matched_tracks[0].split(":", 1)[1]
+
+              if work_kind is not None:
+                  if pr_track == "A" and work_kind.startswith("task_"):
+                      fail("Track A (Arch/Spec Only) forbids 'task_*' branches.")
+                  if pr_track == "S" and (
+                      work_kind == "spec" or work_kind.startswith("spec-rev")
+                  ):
+                      fail("Track S (Small/Fast) forbids 'spec' / 'spec-rev*' branches.")
+
+          # 3. Extract changed files relative to base branch (NUL-delimited, unquoted UTF-8)
+          subprocess.run(
+              ["git", "fetch", "--no-tags", "origin", base_ref],
+              check=True,
+          )
+          diff_proc = subprocess.run(
+              ["git", "-c", "core.quotepath=false", "diff", "--name-only", "-z", "FETCH_HEAD...HEAD"],
+              check=True,
+              capture_output=True,
+          )
+          changed_files = [
+              p for p in diff_proc.stdout.decode("utf-8").split("\x00") if p
+          ]
+
+          # 4. req branch strict scope check
+          if work_kind == "req":
+              expected_req = f"docs/tickets/ticket_{ticket_id}/01-business-req.md"
+              if changed_files != [expected_req]:
+                  fail(
+                      f"'req' PR may only create/modify '{expected_req}', got: {changed_files}"
+                  )
+
+          # 5. Track A path whitelist check
+          if pr_track == "A":
+              disallowed = [
+                  p for p in changed_files if not (p.startswith("docs/") or p == "README.md")
+              ]
+              if disallowed:
+                  fail(
+                      f"Track A (Arch/Spec Only) allows only 'docs/**' and 'README.md'. Disallowed files: {disallowed}"
+                  )
+
+          # 6. Unconditional 01-business-req.md & 99-acceptance.md contract checks (anti-spoofing)
+          if not is_release_pr:
+              req_rel = f"docs/tickets/ticket_{ticket_id}/01-business-req.md"
+              req_path = Path(req_rel)
+              if not req_path.is_file():
+                  fail(f"Required business requirement file '{req_rel}' does not exist.")
+              req_content = req_path.read_text(encoding="utf-8")
+              if not req_content.strip():
+                  fail(f"'{req_rel}' must not be empty.")
+              req_fm = parse_frontmatter(req_content)
+              if not req_fm:
+                  fail(f"'{req_rel}' must include valid YAML frontmatter ('---').")
+              if req_fm.get("ticket_id") != f"ticket_{ticket_id}":
+                  fail(
+                      f"'{req_rel}' frontmatter ticket_id must be 'ticket_{ticket_id}' (got '{req_fm.get('ticket_id')}')."
+                  )
+              req_track = req_fm.get("track", "")
+              if req_track not in {"A", "S", "M", "L"}:
+                  fail(
+                      f"'{req_rel}' frontmatter 'track' must be one of A/S/M/L (got '{req_track}')."
+                  )
+              if req_track != pr_track:
+                  fail(
+                      f"'{req_rel}' frontmatter track '{req_track}' does not match PR label 'track:{pr_track}'."
+                  )
+
+              if work_kind == "finalize" or base_ref == "stg":
+                  acc_rel = f"docs/tickets/ticket_{ticket_id}/99-acceptance.md"
+                  acc_path = Path(acc_rel)
+                  if not acc_path.is_file():
+                      fail(f"Required acceptance report '{acc_rel}' does not exist.")
+                  acc_content = acc_path.read_text(encoding="utf-8")
+                  if not acc_content.strip():
+                      fail(f"'{acc_rel}' must not be empty.")
+                  acc_fm = parse_frontmatter(acc_content)
+                  if not acc_fm:
+                      fail(f"'{acc_rel}' must include valid YAML frontmatter ('---').")
+                  if acc_fm.get("ticket_id") != f"ticket_{ticket_id}":
+                      fail(
+                          f"'{acc_rel}' frontmatter ticket_id must be 'ticket_{ticket_id}' (got '{acc_fm.get('ticket_id')}')."
+                      )
+                  if acc_fm.get("track") != pr_track:
+                      fail(
+                          f"'{acc_rel}' frontmatter track '{acc_fm.get('track')}' does not match PR label 'track:{pr_track}'."
+                      )
+                  verdict = acc_fm.get("verdict", "")
+                  allowed_verdicts = {"accepted"} if base_ref == "stg" else {"pending", "accepted"}
+                  if verdict not in allowed_verdicts:
+                      fail(
+                          f"'{acc_rel}' frontmatter verdict must be one of {sorted(allowed_verdicts)} (got '{verdict}')."
+                      )
+
+          # 7. Non-empty check on changed markdown files (safe for template edits)
+          for rel_path in changed_files:
+              if not rel_path.endswith(".md"):
+                  continue
+              file_path = Path(rel_path)
+              if file_path.is_file() and not file_path.read_text(encoding="utf-8").strip():
+                  fail(f"Markdown file '{rel_path}' must not be empty.")
+
+          print(
+              f"ticket-guard passed: {head_ref} -> {base_ref} "
+              f"(track={pr_track or 'release'}, files={len(changed_files)})"
+          )
+          PY
