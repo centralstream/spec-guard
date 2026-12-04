@@ -7,6 +7,7 @@
 
 - [標準開発フロー仕様（Living Spec）](docs/specs/dev-flow.md)
 - [ワークフロー自動化・機械ガード・エージェント運用仕様（Living Spec）](docs/specs/workflow-automation.md)
+- [振り返り・改善バックログ（Living Backlog）](docs/specs/improvement-backlog.md)
 - [ADR-0001: 開発フローおよびブランチ戦略の設計決定](docs/specs/adr/0001-development-flow-and-branching.md)
 - [ADR-0002: TypeScript 単一言語ワークフロー基盤・ツールチェーン・機械ガードの設計決定](docs/specs/adr/0002-typescript-workflow-skills-and-guards.md)
 - [`ticket_0` 手動ブートストラップ手順](docs/specs/bootstrap-setup.md)
