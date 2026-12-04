@@ -5,7 +5,7 @@
 本書は、[dev-flow.md](dev-flow.md) で定義された On-Loop 開発ガバナンスを決定論的 CLI、Antigravity `Skill` / サブエージェント定義、外部 TypeScript 製 CI ゲート（`ticket-guard`）、および 2 層機械ガード（CLI + `PreToolUse` Hook）として実装・運用するための正本仕様である。
 
 - **本仕様の実装基盤（`ticket_1` 範囲）**:
-  - 凍結公開インターフェース契約（[src/contracts/](../../src/contracts/types.ts)）、外部 TypeScript 化 `ticket-guard`、ワークフロー CLI、`GhVcsAdapter`、2 層機械ガード、サブエージェント定義（`lead.md` / `dev.md` / `adversarial-reviewer.md`）、Progressive Disclosure 化（`AGENTS.md` スリム化＋`.agents/plugins/spec-guard/skills/*/SKILL.md`）。
+  - 凍結公開インターフェース契約（[src/contracts/](../../src/contracts/types.ts)）、外部 TypeScript 化 `ticket-guard`（[.github/workflows/ticket-guard.yml](../../.github/workflows/ticket-guard.yml)）、ワークフロー CLI（[src/workflow/cli.ts](../../src/workflow/cli.ts)）、`GhVcsAdapter`（[src/adapters/gh-vcs-adapter.ts](../../src/adapters/gh-vcs-adapter.ts)）、2 層機械ガード（[hooks.json](../../.agents/plugins/spec-guard/hooks.json) ＋ [src/hooks/pre-tool-use.ts](../../src/hooks/pre-tool-use.ts)）、サブエージェント定義（[lead.md](../../.agents/plugins/spec-guard/agents/lead.md) / [dev.md](../../.agents/plugins/spec-guard/agents/dev.md) / [adversarial-reviewer.md](../../.agents/plugins/spec-guard/agents/adversarial-reviewer.md)）、Progressive Disclosure 化（[AGENTS.md](../../AGENTS.md) スリム化＋`.agents/plugins/spec-guard/skills/*/SKILL.md`）。
 - **後続スコープ（`ticket_2` / `ticket_3` へ引き継ぐ範囲）**:
   - `ticket_2`: 信頼境界 3 極モデル（`spec-guard-worker` / 隔離 Read-only `spec-guard-gate` GitHub App）、Check Run API 強制ゲート、多 VCS 対応 `VcsPort`（GitLab / Bitbucket / Forgejo）、外部隔離マニフェストによる Gate 1 テスト改ざん照合・公開 IF CI 自動ロック・`spec-rev<N>` 時の `gate1:approved` 自動失効。
   - `ticket_3`: On-Loop 可視化チケット管理ページ。
@@ -85,20 +85,25 @@ stateDiagram-v2
 ## 4. CLI コマンド IF・入力アダプタ分離・`VcsAdapter` 境界
 
 ### 4.1 ワークフロー CLI（`npm run workflow` / `src/workflow/cli.ts`）
-| サブコマンド | 主な引数 | 委譲先メソッド（`WorkflowEngine`） |
+全サブコマンド共通の任意フラグとして `--repo <dir>`（省略時 `process.cwd()`）を受理し、終了コードは **`0`**（正常完了）、**`1`**（ガード／`preflight` 違反・`sync` の保護ファイル競合エスカレーション・実行時エラー）、**`2`**（サブコマンド／フラグ構文エラー）を返す。
+
+| サブコマンド | 主な引数（`[...]` は任意） | 委譲先メソッド（`WorkflowEngine`） |
 | :--- | :--- | :--- |
-| `init` | `--ticket <id> --title <slug> --track <A\|S\|M\|L> [--risk <cat,...>]` | `initTicket` |
+| `init` | `--ticket <id> --title <slug> --track <A\|S\|M\|L> [--base <branch>] [--risk <cat,...>] [--paths <p1,p2>]` | `initTicket` |
 | `branch` | `--ticket <id> --title <slug> --track <A\|S\|M\|L> --kind <workKind> [--task <n>\|--rev <N>] [--role <role>]` | `startBranch` / `validateAgentLaunch` |
-| `sync` | `--ticket <id> --title <slug> --branch <name>` | `syncBranch` |
-| `pr` | `--kind <prKind> --head <branch> --base <branch> --title <title> [--track <track>] [--draft]` | `openPr` |
-| `merge` | `--pr <number> --head <branch> --base <branch>` | `mergePr` |
-| `preflight` | `--repo <dir> --head <branch> --base <branch> [--labels <l1,l2>] [--draft] [--no-checks]` | `preflight` |
+| `sync` | `--ticket <id> --title <slug> --branch <name> [--remote <name>]` | `syncBranch` |
+| `pr` | `--kind <prKind> --head <branch> --base <branch> --title <title> [--track <track>] [--ticket <id>] [--draft] [--summary <s1;s2>] [--children <pr1,pr2>] [--test-summary <text>]` | `openPr` |
+| `merge` | `--pr <number> --head <branch> --base <branch> [--method <squash\|merge>] [--no-delete-branch]` | `mergePr` |
+| `preflight` | `--head <branch> --base <branch> [--labels <l1,l2>] [--draft] [--no-checks]` | `preflight` |
 | `promote` | `--ticket <id> --from <S\|M> --to <M\|L> --reason <text> [--pr <number>]` | `promoteTrack` |
-| `finalize-fail` | `--ticket <id> --cause <implementation-defect\|spec-or-contract-defect> --fix <id|N>` | `handleFinalizeFailure` |
+| `finalize-fail` | `--ticket <id> --cause <implementation-defect\|spec-or-contract-defect> --fix <id\|N> [--affected-prs <pr1,pr2>]` | `handleFinalizeFailure` |
 | `check-model` | `--track <track> [--risk <cat,...>] [--paths <p1,p2>]` | `selectDevModel` |
-| `check-breaker` | `--ticket <id> --track <track> --retries <n> --gate <gate> --rounds <n> --tokens <n> --cost <usd>` | `evaluateCircuitBreaker` |
+| `check-breaker` | `--ticket <id> --track <track> --retries <n> --gate <gate> --rounds <n> [--extended] --tokens <n> --cost <usd>` | `evaluateCircuitBreaker` |
+
+- **`pr` サブコマンドの `--ticket` 省略時補完**: `--ticket` 未指定時は `--head` または `--base` のブランチ名（`tickets/<id>/...`）からチケット番号を自動推定する。
 
 ### 4.2 `ticket-guard` CLI と入力アダプタ分離（`npm run guard` / `src/guard/cli.ts`）
+- **CI ワークフロー連携（[.github/workflows/ticket-guard.yml](../../.github/workflows/ticket-guard.yml)）**: `pull_request` トリガー（`ready_for_review`・`converted_to_draft` 含む）にて Node.js 24 上で `npm ci` ののち `npm run guard -- --ci` を実行する。
 - **CLI フラグ仕様**:
   - モード切替：`--ci`（CI 入力モード）または `--preflight`（ローカル事前検証モード、両者の同時指定は構文エラー）
   - 共通／任意オプション：`--repo <path>`、`--head <ref>`、`--base <ref>`、`--event <path>`（CI モード）、`--labels <csv>`（Preflight モード）、`--draft`、`--no-checks`
@@ -167,11 +172,11 @@ Antigravity のルール予算（単一ルールファイル上限 24,000 bytes�
 3. **保護ブランチ（`main`, `stg`, `tickets/*/int-*`）への直接 `git push` 拒否**（`ruleId: "protected-branch-push-denied"` / `"ambiguous-git-push-fail-closed"`）
 
 ### 7.2 Antigravity `PreToolUse` Hook 契約（`hooks.md` 準拠）
-- **配置先**: `.agents/plugins/spec-guard/hooks.json`（※未実装スタブ段階でのセッション自己破壊を防ぐため、`task_1` Gate 2 にて実装完成と同期配備する）。
+- **配置と起動設定**: [.agents/plugins/spec-guard/hooks.json](../../.agents/plugins/spec-guard/hooks.json) に配備済み（`matcher: "run_command|invoke_subagent|define_subagent"`、コマンド `"node ../../../src/hooks/pre-tool-use.ts"`、`timeout: 10`）。プラグインディレクトリ `.agents/plugins/spec-guard/` が Hook プロセスの CWD となるため、相対パスで [src/hooks/pre-tool-use.ts](../../src/hooks/pre-tool-use.ts) を起動する。
 - **`stdout` JSON スキーマと終了コード（protojson 厳格準拠）**:
   - `hooks.md` の Antigravity protojson デコーダによる未知フィールド拒否を防ぐため、`stdout` へ出力する JSON は **`{"decision":"allow"}`** または **`{"decision":"deny","reason":"..."}`** のみに限定する（TypeScript 内部判定用の `ruleId` 等は `stdout` JSON から必ず除去する）。
   - 正常な `allow` / `deny` 出力時の終了コードは **`0`** とする。
-  - `stdin` が空文字または不正な JSON の場合は、Fail-Closed として `{"decision":"deny","reason":"Invalid PreToolUse hook payload"}` を `stdout` へ出力し、終了コード **`0`** で終了する。
+  - `stdin` が空文字または不正な JSON・オブジェクト欠損、あるいは Hook 実行時例外が発生した場合も、Fail-Closed として `{"decision":"deny","reason":"..."}` を `stdout` へ出力し、終了コード **`0`** で終了する。
 - **CWD 差分の吸収**: Antigravity は Hook コマンドを `hooks.json` が存在するプラグインディレクトリ（`.agents/plugins/spec-guard/`）をカレントディレクトリとして起動し、エージェント側の作業ディレクトリは `stdin` JSON の `cwd` フィールドで渡す。したがって Hook ハンドラは `process.cwd()` ではなく **`input.cwd`（および `options.repoRoot`）を基準** に `git rev-parse` および `docs/tickets/ticket_<id>/01-business-req.md` を解決する。
 - **監視対象ツール名とキー名大文字小文字両揺れの吸収**:
   - `run_command`: `CommandLine` / `commandLine` / `command`
@@ -180,12 +185,11 @@ Antigravity のルール予算（単一ルールファイル上限 24,000 bytes�
 - **非チケットブランチチェックアウト時（`main`, `stg` 等）の挙動**:
   - 現在のブランチが `tickets/<id>/...` に該当せずチケット文脈を特定できない場合、Track-ロール起動判定は `"allow"`（誤ブロック回避）とする一方、保護ブランチへの直接 `git push` 防止判定は引き続き Fail-Closed で `"deny"` とする。
 - **保護ブランチ `git push` Fail-Closed 解析仕様**:
-  - 複合シェル文（`&&`, `;`, `||`, `|`, `$()`, バッククォート、`sh -c ...`）を分割・再帰走査し、任意のサブコマンドに含まれる `git ... push` を検出する。
-  - `--all`、`--mirror`、`--delete <protected>`、`:<protected>`、`HEAD:<protected>`、およびシェル変数展開（`$BRANCH`, `${...}`）を含む解析不能な `git push` はすべて Fail-Closed で `"deny"` とする。
-  - Refspec を省略した暗黙 `git push` / `git push origin` は、`input.cwd` リポジトリの現在ブランチ（`HEAD`）および設定済み upstream 先を照合し、保護ブランチに該当する場合または判定不能な場合に `"deny"` とする。
-- **サブエージェント起動 Hook 発火未検証時のフォールバック**:
-  - Antigravity の `invoke_subagent` / `define_subagent` に対して `PreToolUse` Hook が実際に発火するかは、`task_1` Gate 2 での `hooks.json` 配備時に実機確認し、`99-acceptance.md` に観測結果を記録する。
-  - 万一、プラットフォーム仕様上 `invoke_subagent` に対して `PreToolUse` が発火しない場合は、**CLI 層（`WorkflowEngine.validateAgentLaunch` / `startBranch`）および `AGENTS.md` / Skill ディスパッチによる決定論的ブロック**を主強制層（フォールバック）として維持し、その制約を正本仕様へ明記する。
+  - コマンドラッパー（`env`, `command`, `nohup`, `time`, `sudo`）・複合シェル文（`&&`, `;`, `||`, `|`, `$()`, バッククォート、`sh/bash/zsh/dash -c ...`）・`eval`・`git -C <dir>`（`-C` 相対パス解決含む）を分解・再帰走査し、任意のサブコマンドに含まれる `git ... push` を検出する。
+  - `--all`、`--mirror`、`--git-dir` / `--work-tree` 上書き、`--delete <protected>`、`:<protected>`、`HEAD:<protected>`、`git push ... HEAD`（非 Git・detached HEAD 時）、およびシェル変数展開（`$BRANCH`, `${...}`）を含む解析不能な `git push` はすべて Fail-Closed で `"deny"` とする。
+  - Refspec を省略した暗黙 `git push` / `git push origin` は、`input.cwd` リポジトリの現在ブランチ（`HEAD`）および設定済み upstream 先（`@{u}`）を照合し、保護ブランチに該当する場合または判定不能な場合（非 Git / detached HEAD）に `"deny"` とする。
+- **サブエージェント起動 Hook 発火と CLI フォールバック**:
+  - Antigravity 上で `invoke_subagent` / `define_subagent` に対して `PreToolUse` Hook が実機発火するか未観測の環境、またはプラットフォーム仕様上発火しない場合においても、**CLI 層（`WorkflowEngine.validateAgentLaunch` / `startBranch`）および `AGENTS.md` / Skill ディスパッチによる決定論的ブロック**を主強制層（フォールバック）として維持する。
 
 ---
 
