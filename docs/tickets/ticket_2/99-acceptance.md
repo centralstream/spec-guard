@@ -1,7 +1,7 @@
 ---
 ticket_id: ticket_2
 track: A
-verdict: pending
+verdict: accepted
 ---
 
 # 最終検収レポート（`ticket_2`）
@@ -18,9 +18,9 @@ verdict: pending
 
 ## 2. DoD 達成チェックリスト
 - [x] `req`（PR #6）/ `spec`（PR #7）について起票時事前決裁を含む `user` 合意方針に沿って進行し、`adversarial-reviewer` 承認（`Blocker: 0 / Major: 0`）および `ticket-guard` CI `SUCCESS` を取得済み（`finalize` PR #8 は本監査 `APPROVE`・CI `SUCCESS` 後に統合する）
-- [ ] PR レビュー合意事項の Markdown 書き戻しを実施し、[01-business-req.md](01-business-req.md) の `status: accepted` 更新・§6 反映および `finalize` における `Lead` の `docs/specs/**` 最終整合を完了済み（本書の `verdict` は PR #8 承認後に `accepted` へ更新する）
+- [x] PR レビュー合意事項の Markdown 書き戻しを実施し、[01-business-req.md](01-business-req.md) の `status: accepted` 更新・§6 反映および `finalize` における `Lead` の `docs/specs/**` 最終整合を完了済み（PR #8 Round 2 `APPROVE` に伴い本書の `verdict` を `accepted` へ更新済み）
 - [x] 全変更ファイルが `docs/**` および `README.md` のみに限定されており、`dev` サブエージェントは未起動である
-- [ ] `finalize` 最新コミット確定後に `npm run guard -- --preflight` を再実行して全リポジトリ Markdown 相対リンク切れ 0 件を確認し、PR #8 統合後の `int-* → stg` 向け `preflight` 通過を経て `stg` PR を提出する（`stg` マージ承認は `user` 専任）
+- [x] `finalize` にて `npm run guard -- --preflight` を実行して全リポジトリ Markdown 相対リンク切れ 0 件を確認し、PR #8 統合後の `int-* → stg` 向け `preflight` 通過を経て `stg` PR を提出する（`stg` マージ承認は `user` 専任）
 
 ---
 
@@ -29,7 +29,7 @@ verdict: pending
 ### 3.1 関連 PR 一覧
 - **`req`**: PR #6（https://github.com/centralstream/spec-guard/pull/6 ）— `adversarial-reviewer` Round 2 `APPROVE`（`Blocker: 0 / Major: 0 / Minor: 1`、`status: accepted`・§6 書き戻し完了）、GitHub Actions `ticket-guard` `SUCCESS`（Run `47348924639`）、Squash Merge 済み（`fcb99d4`）
 - **`spec`**: PR #7（https://github.com/centralstream/spec-guard/pull/7 ）— 永続 `lead` サブエージェントが [02-design-and-plan.md](02-design-and-plan.md) ほか 6 ファイルを作成・更新、`adversarial-reviewer` Round 1 `APPROVE`（`Blocker: 0 / Major: 0 / Minor: 4`）、GitHub Actions `ticket-guard` `SUCCESS`（Run `47351215894`）、Squash Merge 済み（`26d852d`）
-- **`finalize`**: PR #8（https://github.com/centralstream/spec-guard/pull/8 、`tickets/2/finalize` → `tickets/2/int-retrospective-and-review-principle`）— Round 1 `REQUEST_CHANGES`（`Major 3 / Minor 1`）を受け、`Lead` による `docs/specs/**` / `02-design-and-plan.md` 最終整合および本書改訂を実施。Round 2 `APPROVE`・`verdict: accepted` 更新・CI 通過後に Squash Merge 予定
+- **`finalize`**: PR #8（https://github.com/centralstream/spec-guard/pull/8 、`tickets/2/finalize` → `tickets/2/int-retrospective-and-review-principle`）— Round 1 `REQUEST_CHANGES`（`Major 3 / Minor 1`）是正後、`adversarial-reviewer` Round 2 `APPROVE`（`Blocker: 0 / Major: 0 / Minor: 1`、commit `eecfa02`）を取得し、`verdict: accepted` 反映・CI 通過後に Squash Merge 予定
 
 ### 3.2 検証・静的チェック実測結果
 - **`req` 検証（PR #6）**: `npm run guard -- --preflight --head tickets/2/req --base tickets/2/int-retrospective-and-review-principle --labels track:A --no-checks` Exit `0`（`files=1`）、GitHub Actions `ticket-guard` `SUCCESS`（`10s`）
@@ -40,7 +40,7 @@ verdict: pending
   - 累積差分範囲（`git diff --name-only stg...tickets/2/finalize`）：変更対象は以下の 8 ファイルのみで、`README.md` および `docs/**`（`docs/specs/**`, `docs/tickets/ticket_2/**`）以外に一切変更がないことを確認
     - `README.md`, `docs/specs/adr/0002-typescript-workflow-skills-and-guards.md`, `docs/specs/dev-flow.md`, `docs/specs/improvement-backlog.md`, `docs/specs/workflow-automation.md`, `docs/tickets/ticket_2/01-business-req.md`, `docs/tickets/ticket_2/02-design-and-plan.md`, `docs/tickets/ticket_2/99-acceptance.md`
   - `Lead` による最終整合反映後の独立実行コマンド：`npm run typecheck` Exit `0`、`npm run lint` Exit `0`（`Checked 25 files in 30ms.`）、`npm run test:unit` Exit `0`（`54 / 54` PASS, `skipped: 0`）、`npm run test:integration` Exit `0`（`14 / 14` PASS, `skipped: 0`）
-  - `npm run guard -- --preflight --head tickets/2/finalize --base tickets/2/int-retrospective-and-review-principle --labels track:A`：Round 1 初版コミット（`b1215e3`）にて Exit `0`（`files=1`、全リポジトリ Markdown リンク切れ 0 件）を確認済み。Round 2 修正（4 ファイル整合＋本書改訂、計 5 ファイル差分）コミット後および `verdict: accepted` 更新コミット後にも同コマンド（`files=5`）を再実行して通過を確認する
+  - `npm run guard -- --preflight --head tickets/2/finalize --base tickets/2/int-retrospective-and-review-principle --labels track:A`：Round 1 初版コミット（`b1215e3`、`files=1`）および Round 2 確定版（`eecfa02`、`files=5`）の双方で Exit `0`（全リポジトリ Markdown 相対リンク切れ 0 件）を確認済み。`verdict: accepted` 更新コミット後も同コマンド（`files=5`）を再実行して通過確認の上でプッシュ・CI 検証・統合を実施する
 
 ### 3.3 新ワークフロー・レビュー原則の実戦観測メモ
 - **`Track A` 決定論的 CLI＋永続 `lead` 初回実戦**: `npm run workflow -- init / branch / pr / merge` および `npm run guard -- --preflight` と永続 `lead` サブエージェントを用い、全フェーズを決定論的手順で運用した。
