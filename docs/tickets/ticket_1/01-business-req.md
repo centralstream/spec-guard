@@ -2,7 +2,7 @@
 ticket_id: ticket_1
 title: "workflow-skills-and-agents"
 track: M
-status: draft
+status: accepted
 ---
 
 # 業務要件・規模トリアージ（`ticket_1`）
@@ -70,4 +70,6 @@ status: draft
   - `.github/workflows/ticket-guard.yml` の Python ロジックは外部ファイル化し、型チェック・リンタ必須の前提で **TypeScript（Node.js）単一言語構成** を採用する。
   - Antigravity `PreToolUse` Hook（`.agents/plugins/spec-guard/hooks.json`）による 3 ガード（Track S 誤 `Lead`・Track A 誤 `dev`・保護ブランチ直接 push 防止）を `ticket_1` スコープに含める。
 - **PR レビュー合意事項（書き戻し）**:
-  - （PR コメントで確定した決定事項をここへ反映する）
+  - `adversarial-reviewer` Round 2 `APPROVE`（Blocker 0 / Major 0、`Minor m-3` の `Track S` `finalize` 回帰および `stg → main` 汎用スタブ正規表現は `spec` 設計へ引き継ぎ）。
+  - ユーザー決裁：要件・`Track M` トリアージ承認済み。以降のチケットブランチ工程（`spec` / `task_1` / `finalize` / `stg` PR 提出まで）は PL 自走許可、設計上の判断・確認事項発生時は停止して確認する。
+  - モデル配分決裁：`PL / Lead / adversarial-reviewer` は `pro`、`dev` は通常 `flash`・`dev-flow.md` §4 高リスク領域のみ決定論的に `pro`（動的昇格なし、3 ラウンド上限到達時は人間裁定で最大 +3 ラウンド延長可）。`ticket_1` `task_1` は高リスク該当のため `dev: pro` で承認済み。
